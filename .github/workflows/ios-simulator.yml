@@ -55,7 +55,7 @@ jobs:
                       print(device["udid"] + "|" + device["name"] + "|" + runtime)
                       raise SystemExit(0)
           raise SystemExit("No available iPhone simulator found")
-          ')
+          ')"
           UDID="${DEVICE_INFO%%|*}"
           REST="${DEVICE_INFO#*|}"
           DEVICE_NAME="${REST%%|*}"
