@@ -58,6 +58,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation("org.jetbrains.compose.ui:ui-test:1.13.0")
         }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
