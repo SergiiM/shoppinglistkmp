@@ -1,16 +1,17 @@
-name: iOS Simulator Build
+name: iOS Simulator Build and Launch
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 jobs:
-  build-ios-simulator:
-    name: Build iOS app for Simulator
+  build-and-run-ios-simulator:
+    name: Build, install and launch iOS app
     runs-on: macos-26
+    timeout-minutes: 30
 
     steps:
       - name: Check out repository
@@ -22,13 +23,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Select Xcode
+      - name: Show Xcode and available simulators
         run: |
           xcodebuild -version
           xcrun simctl list devices available
 
       - name: Build iOS Simulator app
-        working-directory: .
         run: |
           chmod +x ./gradlew
           xcodebuild \
@@ -41,11 +41,83 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Upload iOS Simulator app
+      - name: Boot an available iPhone simulator
+        id: simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEVICE_INFO="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in data["devices"].items():
+              for device in devices:
+                  if device.get("isAvailable") and device.get("name", "").startswith("iPhone"):
+                      print(device["udid"] + "|" + device["name"] + "|" + runtime)
+                      raise SystemExit(0)
+          raise SystemExit("No available iPhone simulator found")
+          ')
+          UDID="${DEVICE_INFO%%|*}"
+          REST="${DEVICE_INFO#*|}"
+          DEVICE_NAME="${REST%%|*}"
+          RUNTIME="${REST#*|}"
+          echo "Selected simulator: ${DEVICE_NAME} (${RUNTIME}, ${UDID})"
+          echo "udid=${UDID}" >> "$GITHUB_OUTPUT"
+          echo "name=${DEVICE_NAME}" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Install and launch the app; capture screenshot
+        id: launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="build/iosDerivedData/Build/Products/Debug-iphonesimulator/ShoppingListKMP.app"
+          BUNDLE_ID="ua.com.mss.shoppinglistkmp.ShoppingListKMP"
+          mkdir -p artifacts
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App bundle not found at: $APP_PATH"
+            find build/iosDerivedData/Build/Products -maxdepth 3 -print || true
+            exit 1
+          fi
+
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist"
+          xcrun simctl install '${{ steps.simulator.outputs.udid }}' "$APP_PATH"
+
+          set +e
+          xcrun simctl launch '${{ steps.simulator.outputs.udid }}' "$BUNDLE_ID" 2>&1 | tee artifacts/launch.log
+          LAUNCH_STATUS=${PIPESTATUS[0]}
+          set -e
+
+          sleep 8
+          xcrun simctl io '${{ steps.simulator.outputs.udid }}' screenshot artifacts/ios-simulator.png
+          xcrun simctl list devices | grep '${{ steps.simulator.outputs.udid }}' > artifacts/simulator-device.txt || true
+
+          if [ "$LAUNCH_STATUS" -ne 0 ]; then
+            echo "Simulator launch failed with exit code $LAUNCH_STATUS"
+            exit "$LAUNCH_STATUS"
+          fi
+
+      - name: Collect recent simulator crash reports
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p artifacts/crash-reports
+          find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 \
+            \( -iname '*ShoppingListKMP*' -o -iname '*SpringBoard*' \) \
+            -type f -mmin -30 -exec cp {} artifacts/crash-reports/ \; 2>/dev/null || true
+
+      - name: Upload app, screenshot and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ShoppingListKMP-iOS-Simulator
-          path: build/iosDerivedData/Build/Products/Debug-iphonesimulator/
+          name: ShoppingListKMP-iOS-Simulator-Test
+          path: |
+            build/iosDerivedData/Build/Products/Debug-iphonesimulator/ShoppingListKMP.app
+            artifacts/
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Shut down simulator
+        if: always() && steps.simulator.outputs.udid != ''
+        run: xcrun simctl shutdown '${{ steps.simulator.outputs.udid }}' || true
