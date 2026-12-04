@@ -22,6 +22,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Run Compose UI tests on iOS Simulator
+        run: |
+            chmod +x ./gradlew
+            ./gradlew :shared:iosSimulatorArm64Test --stacktrace
+
       - name: Select Xcode
         run: |
           xcodebuild -version
