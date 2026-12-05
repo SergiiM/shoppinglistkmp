@@ -1,4 +1,4 @@
-name: iOS Simulator Build
+name: iOS Simulator Build and Maestro Screenshots
 
 on:
   push:
@@ -9,33 +9,36 @@ on:
 
 jobs:
   build-ios-simulator:
-    name: Build iOS app for Simulator
+    name: Build, Test and Capture iOS Screenshots
     runs-on: macos-26
 
     steps:
+      # 1. Get repository source code
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # 2. Configure Java
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
+      # 3. Run existing Kotlin Compose UI tests
       - name: Run Compose UI tests on iOS Simulator
         run: |
-            chmod +x ./gradlew
-            ./gradlew :shared:iosSimulatorArm64Test --stacktrace
+          chmod +x ./gradlew
+          ./gradlew :shared:iosSimulatorArm64Test --stacktrace
 
+      # 4. Check Xcode and available simulators
       - name: Select Xcode
         run: |
           xcodebuild -version
           xcrun simctl list devices available
 
+      # 5. Build the iOS Simulator application
       - name: Build iOS Simulator app
-        working-directory: .
         run: |
-          chmod +x ./gradlew
           xcodebuild \
             -project iosApp/iosApp.xcodeproj \
             -scheme iosApp \
@@ -46,6 +49,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
+      # 6. Upload the built application
       - name: Upload iOS Simulator app
         if: always()
         uses: actions/upload-artifact@v4
@@ -54,3 +58,89 @@ jobs:
           path: build/iosDerivedData/Build/Products/Debug-iphonesimulator/
           if-no-files-found: warn
           retention-days: 7
+
+      # 7. Install Maestro CLI
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.maestro/bin:$PATH"
+          maestro --version
+
+      # 8. Find and boot an available iPhone Simulator
+      - name: Boot iPhone Simulator
+        run: |
+          SIMULATOR_UDID=$(
+            xcrun simctl list devices available -j | python3 -c '
+          import json
+          import sys
+
+          data = json.load(sys.stdin)
+          devices = []
+
+          for runtime, runtime_devices in data["devices"].items():
+              if "iOS" not in runtime:
+                  continue
+
+              for device in runtime_devices:
+                  if device.get("isAvailable", False) and device["name"].startswith("iPhone"):
+                      devices.append(device)
+
+          preferred = next(
+              (d for d in devices if d["name"] == "iPhone 17 Pro"),
+              devices[0] if devices else None
+          )
+
+          if preferred is None:
+              sys.exit("No available iPhone Simulator found")
+
+          print(preferred["udid"])
+          '
+          )
+
+          echo "Using simulator: $SIMULATOR_UDID"
+          echo "SIMULATOR_UDID=$SIMULATOR_UDID" >> "$GITHUB_ENV"
+
+          xcrun simctl boot "$SIMULATOR_UDID" || true
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
+      # 9. Install the application into the simulator
+      - name: Install app on iPhone Simulator
+        run: |
+          APP_PATH=$(find \
+            build/iosDerivedData/Build/Products/Debug-iphonesimulator \
+            -maxdepth 1 -type d -name "*.app" -print -quit)
+
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: iOS .app bundle not found"
+            exit 1
+          fi
+
+          echo "Installing: $APP_PATH"
+
+          xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
+
+          xcrun simctl list devices booted
+
+      # 10. Run Maestro flow and capture screenshots
+      - name: Run Maestro screenshot flow
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
+        run: |
+          mkdir -p maestro-output
+
+          maestro \
+            --device "$SIMULATOR_UDID" \
+            test \
+            --test-output-dir=maestro-output \
+            .maestro/ios-shopping-list.yaml
+
+      # 11. Upload screenshots and Maestro test results
+      - name: Upload Maestro screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShoppingListKMP-Maestro-Screenshots
+          path: maestro-output/
+          if-no-files-found: warn
+          retention-days: 14

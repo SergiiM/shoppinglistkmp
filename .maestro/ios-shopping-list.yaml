@@ -1,0 +1,29 @@
+
+appId: ua.com.mss.shoppinglistkmp.ShoppingListKMP
+
+---
+- launchApp:
+    clearState: true
+
+# 1. Add an item
+- tapOn:
+    id: "item-input"
+- inputText: "Молоко"
+- hideKeyboard
+- tapOn:
+    id: "add-item"
+- assertVisible: "Молоко"
+- takeScreenshot: "01-item-added"
+
+# 2. Mark as bought
+- tapOn:
+    id: "bought-checkbox-1"
+- assertVisible: "Усього: 1 | Придбано: 1"
+- takeScreenshot: "02-item-bought"
+
+# 3. Delete the item
+- tapOn:
+    id: "delete-item-1"
+- assertNotVisible: "Молоко"
+- assertVisible: "Усього: 0 | Придбано: 0"
+- takeScreenshot: "03-item-deleted"
