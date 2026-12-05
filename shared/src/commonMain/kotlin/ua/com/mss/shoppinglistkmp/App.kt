@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -37,7 +38,7 @@ fun App() {
                 value = newItemName,
                 onValueChange = { newItemName = it },
                 label = { Text("Назва товару") },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().testTag("item-input")
             )
             Button(
                 onClick = {
@@ -48,9 +49,9 @@ fun App() {
                         newItemName = ""
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().testTag("add-item")
             ) { Text("Додати товар") }
-            Text("Усього: ${shoppingItems.size} | " + "Придбано: ${shoppingItems.count { it.isBought }}")
+            Text("Усього: ${shoppingItems.size} | " + "Придбано: ${shoppingItems.count { it.isBought }}", modifier = Modifier.testTag("items-counter"))
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -71,13 +72,15 @@ fun App() {
                                         shoppingItems[index] =
                                             item.copy(isBought = checked)
                                     }
-                                }
+                                },
+                                modifier = Modifier.testTag("bought-checkbox-${item.id}")
                             )
                             Text(item.name, modifier = Modifier.weight(1f))
                             TextButton(
                                 onClick = {
                                     shoppingItems.removeAll { it.id == item.id }
-                                }
+                                },
+                                modifier = Modifier.testTag("delete-item-${item.id}")
                             ) { Text("Видалити") }
                         }
                     }
