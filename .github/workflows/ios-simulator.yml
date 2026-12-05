@@ -206,12 +206,23 @@ jobs:
             .maestro/ios-shopping-list.yaml
 
       # 11. Upload screenshots and Maestro test results
-      - name: Upload Maestro screenshots and reports
+      - name: List Maestro output files
+        if: always()
+        run: |
+          echo "=== Maestro output ==="
+          find maestro-output -type f -print 2>/dev/null || true
+
+          echo "=== Recording output ==="
+          find .maestro/recordings -type f -print 2>/dev/null || true
+
+      - name: Upload Maestro screenshots, videos and reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ShoppingListKMP-Maestro-Screenshots
-          path: maestro-output/
-                .maestro/recordings/
+          name: ShoppingListKMP-Maestro-Results
+          path: |
+            maestro-output/
+            .maestro/recordings/
           if-no-files-found: warn
+          include-hidden-files: true
           retention-days: 14
