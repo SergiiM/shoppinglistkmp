@@ -9,7 +9,8 @@ appId: ua.com.mss.shoppinglistkmp.ShoppingListKMP
 - tapOn:
     id: "item-input"
 - inputText: "Молоко"
-- hideKeyboard
+- tapOn:
+    text: "Мій список покупок"
 - tapOn:
     id: "add-item"
 - assertVisible: "Молоко"
