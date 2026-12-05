@@ -73,7 +73,7 @@ fun App() {
                                             item.copy(isBought = checked)
                                     }
                                 },
-                                modifier = Modifier.testTag("bought-checkbox-${item.id}")
+                                modifier = Modifier.testTag("bought-checkbox-${item.id}").semantics { contentDescription = "Позначити ${item.name} як придбаний" }
                             )
                             Text(item.name, modifier = Modifier.weight(1f))
                             TextButton(
