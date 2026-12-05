@@ -1,9 +1,12 @@
-
 appId: ua.com.mss.shoppinglistkmp.ShoppingListKMP
 
 ---
 - launchApp:
     clearState: true
+
+- startRecording:
+    path: "recordings/shopping-list-demo.mp4"
+    label: "Record shopping list workflow"
 
 # 1. Add an item
 - tapOn:
@@ -28,3 +31,5 @@ appId: ua.com.mss.shoppinglistkmp.ShoppingListKMP
 - assertNotVisible: "Молоко"
 - assertVisible: "Усього: 0 | Придбано: 0"
 - takeScreenshot: "03-item-deleted"
+
+- stopRecording

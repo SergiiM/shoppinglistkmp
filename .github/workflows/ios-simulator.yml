@@ -197,6 +197,7 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
         run: |
           mkdir -p maestro-output
+          mkdir -p .maestro/recordings
 
           maestro \
             --device "$SIMULATOR_UDID" \
@@ -211,5 +212,6 @@ jobs:
         with:
           name: ShoppingListKMP-Maestro-Screenshots
           path: maestro-output/
+                .maestro/recordings/
           if-no-files-found: warn
           retention-days: 14
